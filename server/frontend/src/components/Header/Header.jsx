@@ -1,71 +1,72 @@
-import React from 'react';
-import "../assets/style.css";
-import "../assets/bootstrap.min.css";
+import React, { useEffect, useState } from 'react';
+import { useAuth } from '../../auth/AuthContext';
+
+const links = [
+  ['/', 'Home'],
+  ['/dealers', 'Dealerships'],
+  ['/about', 'About'],
+  ['/contact', 'Contact'],
+];
 
 const Header = () => {
-    const logout = async (e) => {
-    e.preventDefault();
-    let logout_url = window.location.origin+"/djangoapp/logout";
-    const res = await fetch(logout_url, {
-      method: "GET",
-    });
-  
-    const json = await res.json();
-    if (json) {
-      let username = sessionStorage.getItem('username');
-      sessionStorage.removeItem('username');
-      window.location.href = window.location.origin;
-      window.location.reload();
-      alert("Logging out "+username+"...")
-    }
-    else {
-      alert("The user could not be logged out.")
-    }
-  };
-    
-//The default home page items are the login details panel
-let home_page_items =  <div></div>
+  const { status, authenticated, userName, logout, refreshSession } = useAuth();
+  const [menuOpen, setMenuOpen] = useState(false);
 
-//Gets the username in the current session
-let curr_user = sessionStorage.getItem('username')
+  useEffect(() => {
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setMenuOpen(false);
+    };
+    document.addEventListener('keydown', closeOnEscape);
+    return () => document.removeEventListener('keydown', closeOnEscape);
+  }, []);
 
-//If the user is logged in, show the username and logout option on home page
-if ( curr_user !== null &&  curr_user !== "") {
-    home_page_items = <div className="input_panel">
-      <text className='username'>{sessionStorage.getItem("username")}</text>
-    <a className="nav_item" href="/djangoapp/logout" onClick={logout}>Logout</a>
-  </div>
-}
-    return (
-        <div>
-          <nav class="navbar navbar-expand-lg navbar-light" style={{backgroundColor:"darkturquoise",height:"1in"}}>
-            <div class="container-fluid">
-              <h2 style={{paddingRight: "5%"}}>Dealerships</h2>
-              <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarText" aria-controls="navbarText" aria-expanded="false" aria-label="Toggle navigation">
-                <span class="navbar-toggler-icon"></span>
-              </button>
-              <div class="collapse navbar-collapse" id="navbarText">
-                <ul class="navbar-nav me-auto mb-2 mb-lg-0">
-                  <li class="nav-item">
-                    <a class="nav-link active" style={{fontSize: "larger"}} aria-current="page" href="/">Home</a>
-                  </li>
-                  <li class="nav-item">
-                    <a class="nav-link" style={{fontSize: "larger"}} href="/about">About Us</a>
-                  </li>
-                  <li class="nav-item">
-                    <a class="nav-link" style={{fontSize: "larger"}} href="/contact">Contact Us</a>
-                  </li>
-                </ul>
-                <span class="navbar-text">
-                  <div class="loginlink" id="loginlogout">
-                  {home_page_items}
-                  </div>
-                  </span>
-              </div>
-            </div>
-          </nav>
+  const currentPath = window.location.pathname;
+  return (
+    <header className="site-header">
+      <div className="site-container header-inner">
+        <a className="brand" href="/" onClick={() => setMenuOpen(false)}>
+          <span className="brand-mark" aria-hidden="true"><span>◆</span></span>
+          <span>Best Cars</span>
+        </a>
+        <button className="menu-toggle" type="button" aria-expanded={menuOpen} aria-controls="primary-navigation" onClick={() => setMenuOpen((open) => !open)}>
+          <span className="sr-only">Toggle navigation</span>{menuOpen ? 'Close' : 'Menu'}
+        </button>
+        <nav id="primary-navigation" className="nav-links" data-open={menuOpen} aria-label="Primary navigation">
+          {links.map(([href, label]) => (
+            <a key={href} href={href} aria-current={currentPath === href ? 'page' : undefined} onClick={() => setMenuOpen(false)}>{label}</a>
+          ))}
+        </nav>
+        <div className="header-actions">
+          {status === 'loading' || status === 'logout-pending' ? (
+            status === 'loading' ? (
+              <>
+                <span className="sr-only" role="status">Checking session…</span>
+                <span className="auth-skeleton" data-testid="auth-loading-placeholder" aria-hidden="true">
+                  <span />
+                  <span />
+                </span>
+              </>
+            ) : (
+              <span className="muted" role="status">Signing out…</span>
+            )
+          ) : status === 'error' ? (
+            <button className="button button-secondary" type="button" onClick={() => refreshSession().catch(() => {})}>Retry session</button>
+          ) : authenticated ? (
+            <>
+              <span className="muted" aria-label={`Signed in as ${userName}`}>{userName}</span>
+              <button className="button button-secondary" type="button" onClick={logout} disabled={status === 'logout-pending'}>Log out</button>
+            </>
+          ) : (
+            <>
+              <a href="/login">Log in</a>
+              <a className="button button-primary" href="/register">Join free</a>
+            </>
+          )}
         </div>
-    )
-}
+      </div>
+      {status === 'error' && <div className="site-container session-error" role="alert">Session status is unavailable. Please retry before using account actions.</div>}
+    </header>
+  );
+};
 
-export default Header
+export default Header;

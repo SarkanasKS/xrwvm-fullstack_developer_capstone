@@ -1,8 +1,11 @@
-from flask import Flask
-from nltk.sentiment import SentimentIntensityAnalyzer
-import json
-app = Flask("Sentiment Analyzer")
+import os
 
+import nltk
+from flask import Flask, jsonify
+from nltk.sentiment import SentimentIntensityAnalyzer
+
+app = Flask("Sentiment Analyzer")
+nltk.data.path.insert(0, os.path.join(os.path.dirname(__file__), 'nltk_data'))
 sia = SentimentIntensityAnalyzer()
 
 
@@ -12,24 +15,23 @@ def home():
     Use /analyze/text to get the sentiment"
 
 
-@app.get('/analyze/<input_txt>')
+@app.get('/analyze/<path:input_txt>')
 def analyze_sentiment(input_txt):
 
     scores = sia.polarity_scores(input_txt)
-    print(scores)
-    pos = float(scores['pos'])
-    neg = float(scores['neg'])
-    neu = float(scores['neu'])
-    res = "positive"
-    print("pos neg nue ", pos, neg, neu)
-    if (neg > pos and neg > neu):
+    compound = scores['compound']
+    if compound >= 0.05:
+        res = "positive"
+    elif compound <= -0.05:
         res = "negative"
-    elif (neu > neg and neu > pos):
+    else:
         res = "neutral"
-    res = json.dumps({"sentiment": res})
-    print(res)
-    return res
+    return jsonify({"sentiment": res})
 
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run(
+        host='0.0.0.0',
+        port=int(os.getenv('PORT', '5000')),
+        debug=False,
+    )
