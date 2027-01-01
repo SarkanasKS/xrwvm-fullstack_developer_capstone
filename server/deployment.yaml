@@ -1,5 +1,3 @@
-# Template only. Supply your actual image and namespace-local Secrets before applying.
-# This single-replica SQLite demonstration does not provide durable database storage.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
